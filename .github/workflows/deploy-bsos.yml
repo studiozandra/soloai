@@ -1,0 +1,118 @@
+name: Deploy Be Smart on Social to Windows Server
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      deploy_env_file:
+        description: 'Deploy with updated env file'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+jobs:
+  build:
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          path: bsos
+          
+      - name: Install Dependencies
+        run: npm install
+        working-directory: ./bsos
+
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps
+        working-directory: ./bsos
+
+      # Handle environment file deployment
+      - name: Check for encrypted env file
+        id: check_env
+        run: |
+          if (Test-Path ".env.bsos.production.gpg") {
+            echo "ENV_FILE_EXISTS=true" >> $env:GITHUB_OUTPUT
+          } else {
+            echo "ENV_FILE_EXISTS=false" >> $env:GITHUB_OUTPUT
+          }
+        working-directory: ./bsos
+
+      - name: Decrypt environment file
+        if: steps.check_env.outputs.ENV_FILE_EXISTS == 'true'
+        run: |
+          # Decrypt the production env file using GPG!!
+          # The GPG_PASSPHRASE should be stored as a GitHub secret
+          gpg --quiet --batch --yes --decrypt --passphrase="${{ secrets.GPG_PASSPHRASE }}" --output .env.bsos.production .env.bsos.production.gpg
+          copy .env.bsos.production .env
+        working-directory: ./bsos
+
+      - name: Fail if no encrypted env file
+        if: steps.check_env.outputs.ENV_FILE_EXISTS != 'true'
+        run: |
+          Write-Error "No encrypted environment file (.env.bsos.production.gpg) found in repository. Please add the encrypted env file to deploy."
+          exit 1
+        working-directory: ./bsos
+
+      - name: Generate Prisma
+        run: npx prisma generate
+        working-directory: ./bsos
+      
+      - name: Migrate Prisma
+        run: npx prisma migrate deploy
+        working-directory: ./bsos
+
+      # - name: Run Playwright Tests
+      #   run: npx playwright test --config=playwright.config.ts
+      #   continue-on-error: false
+
+      - name: Download Tracking Files (Optional - customize URLs)
+        run: |
+          # Replace with your own tracking URLs if needed
+          # curl -o static/~partytown/mtc.js <Insert your Mautic tracking URL>
+          # curl -o static/~partytown/gtm.js <Insert your Google Tag Manager URL>
+          # curl -o static/~partytown/js.js <Insert your Google Analytics URL>
+          echo "Skipping tracking file downloads - customize as needed"
+        working-directory: ./bsos
+
+      - name: Sync SvelteKit
+        run: npx svelte-kit sync
+        working-directory: ./bsos
+
+      - name: Build Project
+        run: npm run build:bsos
+        working-directory: ./bsos
+
+      - name: Deploy to Server
+        if: success()
+        run: |
+          # CUSTOMIZE THIS SECTION FOR YOUR DEPLOYMENT
+          # Replace the paths below with your server deployment paths
+          # This example uses Windows Server with robocopy and PM2
+
+          # Example deployment commands (customize for your environment):
+          # robocopy .\build <your-server-path>\build /MIR /R:3 /W:5 /NFL /NDL
+          # robocopy .\node_modules <your-server-path>\node_modules /MIR /R:3 /W:5 /NFL /NDL
+          # copy .env.bsos.production <your-server-path>\.env
+          # pm2 reload "<your-pm2-process-name>"
+
+          echo "Deployment step - customize this for your server environment"
+        working-directory: ./bsos
+
+      - name: Clean up sensitive files
+        if: always()
+        run: |
+          # Remove decrypted env files to ensure they don't persist
+          if (Test-Path ".env.bsos.production") {
+            Remove-Item -Force .env.bsos.production
+          }
+          if (Test-Path ".env") {
+            Remove-Item -Force .env
+          }
+        working-directory: ./bsos
+

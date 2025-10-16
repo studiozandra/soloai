@@ -1,0 +1,115 @@
+@import url('https://fonts.googleapis.com/css2?family=Bitter:ital,wght@0,100..900;1,100..900&display=swap');
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+@plugin "daisyui" {
+  themes: winter --default, dark --prefersdark;
+  root: ":root";
+  include: ;
+  base: true;
+  styled: true;
+  utils: true;
+  prefix: "";
+  logs: false;
+}
+@plugin "daisyui/theme" {
+  name: "winter";
+  default: true;
+  --color-primary: #0068FF;
+  --color-secondary: #4539A0;
+  --color-accent: #D5D7EE;
+  --color-success: green;
+  --color-info: lightblue;
+  --color-warning: yellow;
+  --color-error: red;
+}
+@layer utilities {
+  .container { @apply mx-auto p-4 }
+  .ll-home-h1 { @apply text-3xl md:text-4xl lg:text-6xl font-extrabold tracking-tight leading-none break-words }
+  .ll-home-h2 { @apply inline text-3xl md:text-4xl lg:text-6xl font-semibold tracking-tight text-secondary leading-none text-center break-words }
+  .ll-home-h2-subheading { @apply mt-4 text-lg text-center break-words }
+  .ll-home-h3 { @apply mt-2 text-2xl font-semibold tracking-tight text-primary leading-none py-2 break-words }
+  .ll-home-h3-subheading { @apply mt-2 text-base font-medium break-words }
+  .ll-modal-heading { @apply text-3xl font-medium tracking-tight leading-10 md:leading-none break-words }
+  .ll-modal-subheading { @apply mt-2 tracking-tight leading-10 md:leading-none break-words }
+  .ll-app-h1 { @apply pb-2 text-2xl font-semibold tracking-tight text-secondary leading-none break-words }
+}
+
+@theme {
+  --font-sans: "Bitter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-size-sm: 0.75rem;
+  --font-size-base: 1rem;
+  --font-size-xl: 1.333rem;
+  --font-size-2xl: 1.777rem;
+  --font-size-3xl: 2.369rem;
+  --font-size-4xl: 3.158rem;
+  --font-size-5xl: 4.210rem;
+  --spacing-128: 32rem;
+  --scale-103: 1.03;
+}
+
+:root {
+  .ht_master table {
+    font-size: 14px;
+  }
+
+  .handsontable .changeType {
+    background: #0068FF;
+    border: none;
+    border-radius: 2px;
+    color: white;
+    float: right;
+    font-size: 9px;
+    line-height: 9px;
+    margin: 3px 1px 0 5px;
+    padding: 2px;
+  }
+
+  .handsontable .changeType:hover {
+    color: white;
+  }
+
+  .handsontable th {
+    background-color: #D5D7EE;
+    color: #222;
+    font-weight: 400;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .ht_clone_top {
+    z-index: 10;
+  }
+
+  .ht_clone_top th {
+    background-color: #D5D7EE;
+    color: #333;
+    font-weight: 700;
+    border-bottom: 1px solid #ccc;
+  }
+
+  .ht_clone_left th {
+    background-color: #D5D7EE;
+    color: #333;
+    font-weight: 700;
+    border-right: 1px solid #ccc;
+  }
+
+  .ht_master .handsontable td {
+    background-color: #fff;
+    color: #333;
+    border: none;
+  }
+
+  .current {
+    background-color: #e6f7ff !important;
+    border-color: #1890ff !important;
+  }
+
+  .area {
+    background-color: rgba(24, 144, 255, 0.2) !important;
+  }
+
+  .ht_master .wtBorder {
+    display: none;
+  }
+}

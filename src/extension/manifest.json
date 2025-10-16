@@ -1,0 +1,70 @@
+{
+  "manifest_version": 3,
+  "name": "Be Smart On Social - Effortless Social Media Replies",
+  "version": "0.0.4",
+  "version_name": "Beta 20241107",
+  "description": "Craft quick, meaningful social media responses with customizable tones and personas, tailored for B2B & B2C users.",
+  "short_name": "Be Smart On Social",
+  "author": "Be Smart On Social",
+  "permissions": [
+    "activeTab", 
+    "storage",
+    "https://www.besmartonsocial.com/*"
+  ],
+  "host_permissions": [
+    "https://*.linkedin.com/*",
+    "https://*.reddit.com/*",
+    "https://*.twitter.com/*",
+    "https://*.x.com/*",
+    "http://localhost:5173/*",
+    "https://www.besmartonsocial.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.linkedin.com/*",
+        "https://*.reddit.com/*",
+        "https://*.twitter.com/*",
+        "https://*.x.com/*",
+        "http://localhost:5173/*",
+        "https://www.besmartonsocial.com/*"
+      ],
+      "js": ["bundle.js"],
+      "css": ["bundle.css"],
+      "run_at": "document_end"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_icon": {
+      "16": "icon16.png",
+      "32": "icon32.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; style-src 'self' 'unsafe-inline'"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["bundle.js", "style.css", "besmartonsocial-logo-400x400.webp"],
+      "matches": [
+        "https://*.linkedin.com/*",
+        "https://*.reddit.com/*",
+        "https://*.twitter.com/*",
+        "https://*.x.com/*",
+        "http://localhost:5173/*",
+        "https://www.besmartonsocial.com/*"
+      ]
+    }
+  ]
+}

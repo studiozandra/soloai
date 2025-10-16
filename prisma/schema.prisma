@@ -1,0 +1,177 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "windows"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String         @db.Text
+  firstName     String?        @db.Text
+  lastName      String?        @db.Text
+  email         String         @unique
+  emailVerified Boolean?       @default(false)
+  image         String?        @db.Text
+  createdAt     DateTime       @default(now())
+  mauticId      Int?
+  stripeId      String?        @db.VarChar(255)
+  updatedAt     DateTime?
+  locale        String?        @db.VarChar(255)
+  timezone      String?        @db.VarChar(255)
+  roles         String?        @default("authenticated") @db.VarChar(255)
+  accounts      Account?
+  aicalllog     AiCallLog[]
+  aiprompt      AiPrompt[]
+  sessions      Session[]
+  transactions  Transaction[]
+
+  @@index([email])
+  @@index([mauticId])
+  @@index([stripeId])
+  @@map("users")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String    @db.Text
+  providerId            String    @db.Text
+  userId                String    @unique
+  accessToken           String?   @db.Text
+  refreshToken          String?   @db.Text
+  idToken               String?   @db.Text
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?   @db.Text
+  password              String?   @db.Text
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime?
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime
+  updatedAt DateTime
+  ipAddress String?  @db.Text
+  userAgent String?  @db.Text
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "session_userId_fkey")
+  @@map("sessions")
+}
+
+model Verification {
+  id         String    @id
+  identifier String    @db.Text
+  value      String    @db.Text
+  expiresAt  DateTime
+  createdAt  DateTime?
+  updatedAt  DateTime?
+
+  @@map("verifications")
+}
+
+model AiCallLog {
+  id                  String       @id @default(cuid())
+  runId               String
+  aiToolId            String
+  userId              String
+  transactionId       String
+  aiModelProvider     String       @db.VarChar(255)
+  aiModel             String       @db.VarChar(255)
+  origin              String       @db.VarChar(255)
+  inputTokens         Int
+  outputTokens        Int
+  price1MInputTokens  Float
+  price1MOutputTokens Float
+  costInputTokens     Float
+  costOutputTokens    Float
+  costTotal           Float
+  createdAt           DateTime     @default(now())
+  aitool              AiTool       @relation(fields: [aiToolId], references: [id], map: "AiCallLog_aiToolId_fkey")
+  transactions        Transaction  @relation(fields: [transactionId], references: [id], map: "AiCallLog_transactionId_fkey")
+  user                User         @relation(fields: [userId], references: [id], map: "AiCallLog_userId_fkey")
+
+  @@index([aiToolId], map: "AiCallLog_aiToolId_idx")
+  @@index([transactionId], map: "AiCallLog_transactionId_idx")
+  @@index([userId], map: "AiCallLog_userId_idx")
+  @@map("ai_call_logs")
+}
+
+model AiPrompt {
+  id             String    @id @default(cuid())
+  appId          String
+  userId         String?
+  promptPersona  String?   @db.VarChar(255)
+  promptName     String?   @db.VarChar(255)
+  promptValue    String?   @db.Text
+  promptLabel    String?   @db.VarChar(255)
+  promptOrder    Int?
+  promptSelected Boolean?  @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime?
+  aitool         AiTool    @relation(fields: [appId], references: [id], map: "AiPrompt_appId_fkey")
+  user           User?     @relation(fields: [userId], references: [id], map: "AiPrompt_userId_fkey")
+
+  @@index([appId], map: "AiPrompt_appId_idx")
+  @@index([appId, userId, promptPersona], map: "AiPrompt_appId_userId_promptPersona_idx")
+  @@index([userId], map: "AiPrompt_userId_idx")
+  @@map("ai_prompts")
+}
+
+model AiPromptPersona {
+  id          String    @id @default(cuid())
+  name        String    @db.VarChar(255)
+  description String?   @db.Text
+  image       String?   @db.Text
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime?
+
+  @@index([name], map: "AiPromptPersona_name_idx")
+  @@map("ai_prompt_personas")
+}
+
+model AiTool {
+  id        String      @id @default(cuid())
+  shortName String      @db.VarChar(255)
+  name      String      @db.VarChar(255)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime?
+  aicalllog AiCallLog[]
+  aiprompt  AiPrompt[]
+
+  @@index([shortName], map: "AiTool_shortName_idx")
+  @@map("ai_tools")
+}
+
+model Transaction {
+  id          String      @id
+  sessionId   String
+  userId      String
+  type        String      @db.VarChar(255)
+  amount      Float
+  credits     Float
+  creditsLeft Float
+  currency    String      @default("USD") @db.VarChar(255)
+  status      String      @default("pending") @db.VarChar(255)
+  description String      @db.Text
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime?
+  aicalllog   AiCallLog[]
+  user        User        @relation(fields: [userId], references: [id], map: "Transactions_userId_fkey")
+
+  @@index([sessionId], map: "Transactions_sessionId_idx")
+  @@index([userId], map: "Transactions_userId_idx")
+  @@index([userId, type], map: "Transactions_userId_type_idx")
+  @@map("transactions")
+}

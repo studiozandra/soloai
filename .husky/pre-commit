@@ -1,0 +1,97 @@
+# Pre-commit hook to automatically encrypt .env files
+
+echo "🔍 Checking environment files..."
+
+# Detect platform
+IS_WINDOWS=""
+if [ -n "$MSYSTEM" ] || [ "$OS" = "Windows_NT" ]; then
+    IS_WINDOWS="true"
+fi
+
+# Check if any .env files have been staged (should not commit unencrypted)
+ENV_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.env\.(lupinlearn|bsos)\.(production|development)$' || true)
+
+if [ -n "$ENV_FILES" ]; then
+    echo ""
+    echo "❌ ERROR: Unencrypted .env files should not be committed!"
+    echo ""
+    echo "The following files are staged:"
+    echo "$ENV_FILES" | sed 's/^/  ❌ /'
+    echo ""
+    echo "Please unstage them with: git reset HEAD .env.*"
+    echo ""
+    exit 1
+fi
+
+# Function to encrypt a tenant's files
+encrypt_tenant() {
+    local tenant=$1
+    echo "🔐 Encrypting $tenant environment files..."
+
+    if [ -n "$IS_WINDOWS" ]; then
+        npm run encrypt:$tenant:win --silent
+    else
+        npm run encrypt:$tenant --silent
+    fi
+
+    if [ $? -eq 0 ]; then
+        echo "✅ $tenant encrypted successfully"
+        return 0
+    else
+        echo "❌ Failed to encrypt $tenant"
+        return 1
+    fi
+}
+
+# Check and auto-encrypt production env files for each tenant
+NEEDS_ENCRYPTION=""
+for tenant in lupinlearn bsos; do
+    ENV_FILE=".env.$tenant.production"
+    GPG_FILE="$ENV_FILE.gpg"
+
+    if [ -f "$ENV_FILE" ]; then
+        # Check if .gpg doesn't exist or if .env is newer than .gpg
+        if [ ! -f "$GPG_FILE" ] || [ "$ENV_FILE" -nt "$GPG_FILE" ]; then
+            NEEDS_ENCRYPTION="$NEEDS_ENCRYPTION $tenant"
+        fi
+    fi
+done
+
+# Encrypt if needed
+if [ -n "$NEEDS_ENCRYPTION" ]; then
+    echo ""
+    echo "🔐 Auto-encrypting updated environment files..."
+    echo ""
+
+    ENCRYPTED_FILES=""
+    for tenant in $NEEDS_ENCRYPTION; do
+        if ! encrypt_tenant $tenant; then
+            echo ""
+            echo "❌ Encryption failed!"
+            echo ""
+            if [ -n "$IS_WINDOWS" ]; then
+                echo "💡 Make sure GPG_PASSPHRASE is set: \$env:GPG_PASSPHRASE = 'your-passphrase'"
+            else
+                echo "💡 Make sure GPG_PASSPHRASE is set: export GPG_PASSPHRASE='your-passphrase'"
+            fi
+            echo ""
+            echo "⚠️  To bypass this check: git commit --no-verify"
+            echo ""
+            exit 1
+        fi
+        ENCRYPTED_FILES="$ENCRYPTED_FILES .env.$tenant.production.gpg"
+    done
+
+    echo ""
+    echo "✅ All environment files encrypted successfully!"
+
+    # Auto-stage the encrypted files
+    if [ -n "$ENCRYPTED_FILES" ]; then
+        echo "📝 Auto-staging encrypted files..."
+        git add $ENCRYPTED_FILES
+        echo "✅ Encrypted files staged for commit"
+    fi
+fi
+
+echo "✅ Pre-commit checks passed!"
+echo ""
