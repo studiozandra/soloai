@@ -1,0 +1,2 @@
+# soloai
+Solo AI Template
