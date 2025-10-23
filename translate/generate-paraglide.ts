@@ -4,6 +4,7 @@ import { languages } from "../src/lib/shared.js";
 import type { ChatCompletionMessageParam } from "openai/resources/index.mjs";
 import type { Language } from "../src/lib/datatypes.js";
 import dotenv from 'dotenv';
+import { isEqual } from "lodash-es";
 // NOTE: getAllTenants relies on Vite transforms (import.meta.glob, define __TENANT__).
 // We will load it via Vite's SSR loader at runtime instead of importing directly here.
 
@@ -15,59 +16,102 @@ const openai = new OpenAI({
 });
 
 export async function translateParaglideMessages(path: string) {
-  // Enumerate the language files in the path provided using fs.readdirSync
-  const englishPathOld = `${path}/en.old.json`;
-  const englishPath = `${path}/en.json`;
-  const englishContent = JSON.parse(fs.readFileSync(englishPath, "utf-8"));
-  const englishContentOld = JSON.parse(fs.readFileSync(englishPathOld, "utf-8"));
-  const englishStats = fs.statSync(englishPath);
-  const englishModifiedTime = englishStats.mtimeMs;
-  const updatedEntries:any = {};
+	console.log('🌐 Starting translation process...');
 
-  for (const [key, value] of Object.entries(englishContent)) {
-    if (englishContentOld[key] !== value) {
-      updatedEntries[key] = value;
-    }
-  }
+	const englishPathOld = `${path}/en.old.json`;
+	const englishPath = `${path}/en.json`;
 
-  // Preload tenant display names through Vite so we can mark them as do-not-translate
-  const dontTranslate = await getTenantDisplayNamesViaVite();
+	// Read English content
+	const englishContent = JSON.parse(fs.readFileSync(englishPath, 'utf-8'));
 
-  for (const lang of languages.filter(lang => lang.languageCode !== "en")) {
-    const langPath = `${path}/${lang.languageCode}.json`;
-    let langContent = {};
-    let langModifiedTime = 0;
+	// Read old English content, or create empty if doesn't exist
+	let englishContentOld: any = {};
+	if (fs.existsSync(englishPathOld)) {
+		englishContentOld = JSON.parse(fs.readFileSync(englishPathOld, 'utf-8'));
+	}
 
-    if (fs.existsSync(langPath)) {
-      langContent = JSON.parse(fs.readFileSync(langPath, "utf-8"));
-      const langStats = fs.statSync(langPath);
-      langModifiedTime = langStats.mtimeMs;
-    }
+	// Use lodash to compare objects deeply
+	const hasChanges = !isEqual(englishContent, englishContentOld);
+	console.log(`   🔍 Comparing en.json with en.old.json... Has changed: ${hasChanges}`);
 
-    
-    if (englishModifiedTime > langModifiedTime) {
-      const newAndUpdatedEntries = {...updatedEntries};
+	if (!hasChanges) {
+		console.log('   ✅ No changes detected in en.json - skipping translation');
+		console.log('✅ Translation process complete\n');
+		return;
+	}
 
-      for (const [key, value] of Object.entries(englishContent)) {
-        if (!langContent.hasOwnProperty(key)) {
-          newAndUpdatedEntries[key] = value;
-        }
-      }
+	// Find what changed for logging purposes
+	const changedKeys = Object.keys(englishContent).filter(
+		(key) => !isEqual(englishContent[key], englishContentOld[key])
+	);
+	const newKeys = Object.keys(englishContent).filter((key) => !(key in englishContentOld));
+	const totalChanges = [...new Set([...changedKeys, ...newKeys])].length;
 
-      if (Object.keys(newAndUpdatedEntries).length > 0) {
-        const translation = await translateNewEntries(newAndUpdatedEntries, lang, dontTranslate);
-        const updatedLangContent = { ...langContent, ...translation };
-        fs.writeFileSync(langPath, JSON.stringify(updatedLangContent, null, 2), "utf-8");
-        console.log(`Translation for ${lang.languageCode} has been updated with new entries.`);
-      } else {
-        console.log(`No new entries to translate for ${lang.languageCode}.`);
-      }
-    } else {
-      console.log(`Translation for ${lang.languageCode} is up to date.`);
-    }
-  }
-  // Overwite the old English content with the new content
-  fs.writeFileSync(`${path}/en.old.json`, JSON.stringify(englishContent, null, 2), "utf-8");
+	console.log(`   📝 Detected ${totalChanges} changed or new entries in en.json`);
+
+	// List of terms that should not be translated (e.g., brand names)
+	const dontTranslate = await getTenantDisplayNamesViaVite();
+
+	// Process all languages in parallel
+	const translationPromises = languages
+		.filter((lang) => lang.languageCode !== 'en')
+		.map(async (lang) => {
+			const langPath = `${path}/${lang.languageCode}.json`;
+			let langContent: any = {};
+			let langModifiedTime = 0;
+
+			if (fs.existsSync(langPath)) {
+				langContent = JSON.parse(fs.readFileSync(langPath, 'utf-8'));
+				const langStats = fs.statSync(langPath);
+				langModifiedTime = langStats.mtimeMs;
+			}
+
+			// Find entries that need translation (new or changed)
+			const newAndUpdatedEntries: any = {};
+			for (const [key, value] of Object.entries(englishContent)) {
+				// Check if key is missing or value is different
+				if (!langContent.hasOwnProperty(key) || !isEqual(langContent[key], value)) {
+					newAndUpdatedEntries[key] = value;
+				}
+			}
+
+			const needsTranslation = Object.keys(newAndUpdatedEntries).length > 0;
+
+			if (needsTranslation) {
+				console.log(
+					`   Translating ${Object.keys(newAndUpdatedEntries).length} entries for ${lang.englishName} (${lang.languageCode})...`
+				);
+
+				const translation = await translateNewEntries(
+					newAndUpdatedEntries,
+					lang,
+					dontTranslate
+				);
+				const updatedLangContent = { ...langContent, ...translation };
+
+				// Write updated translations (using tabs for consistency with Paraglide)
+				fs.writeFileSync(langPath, JSON.stringify(updatedLangContent, null, '\t'), 'utf-8');
+				console.log(`   ✅ ${lang.englishName} updated`);
+			} else {
+				console.log(`   ⏭️  ${lang.englishName} - up to date`);
+			}
+		});
+
+	// Wait for all translations to complete
+	await Promise.all(translationPromises);
+
+	// Save current English content as old if there were changes OR if it doesn't exist yet (first run)
+	const isFirstRun = !fs.existsSync(englishPathOld);
+	if (hasChanges || isFirstRun) {
+		fs.writeFileSync(englishPathOld, JSON.stringify(englishContent, null, '\t'), 'utf-8');
+		if (isFirstRun) {
+			console.log('   💾 Created en.old.json for future comparison');
+		} else {
+			console.log('   💾 Updated en.old.json for future comparison');
+		}
+	}
+
+	console.log('✅ Translation process complete\n');
 }
 
 async function translateNewEntries(entries: any, lang: Language, dontTranslate: string[]) {
@@ -88,7 +132,7 @@ async function translateNewEntries(entries: any, lang: Language, dontTranslate: 
   ];
 
   const response = await openai.chat.completions.create({
-    model: "gpt-5",
+    model: process.env.OPENAI_MODEL || "gpt-5-mini",
     messages: messages,
     response_format: { type: "json_object" }
   });
