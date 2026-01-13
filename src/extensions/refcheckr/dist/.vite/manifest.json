@@ -1,0 +1,39 @@
+{
+  "../../../../../../@crx/manifest": {
+    "file": "assets/crx-manifest.js-D5vQ-ouz.js",
+    "name": "crx-manifest.js",
+    "src": "../../../../../../@crx/manifest",
+    "isEntry": true
+  },
+  "_verification-BedtXoMj.js": {
+    "file": "assets/verification-BedtXoMj.js",
+    "name": "verification"
+  },
+  "src/background/index.ts": {
+    "file": "assets/index.ts-D5w6SEpN.js",
+    "name": "index.ts",
+    "src": "src/background/index.ts",
+    "isEntry": true,
+    "imports": [
+      "_verification-BedtXoMj.js"
+    ]
+  },
+  "src/content/index.ts": {
+    "file": "assets/index.ts-DoYjllUW.js",
+    "name": "index.ts",
+    "src": "src/content/index.ts",
+    "isEntry": true
+  },
+  "src/sidepanel/index.html": {
+    "file": "assets/index.html-Cjp5t0Oq.js",
+    "name": "index.html",
+    "src": "src/sidepanel/index.html",
+    "isEntry": true,
+    "imports": [
+      "_verification-BedtXoMj.js"
+    ],
+    "css": [
+      "assets/index-BS7YE6Lm.css"
+    ]
+  }
+}
