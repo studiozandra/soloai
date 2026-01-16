@@ -13,7 +13,7 @@ const VerificationSchema = z.object({
     status: z.enum(['verified', 'disputed', 'unverified']),
     confidence: z.number().min(0).max(100),
     context: z.string(),
-    sources: z.array(z.string()).optional()
+    sources: z.array(z.string())  // Required field - return empty array if no sources
 });
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -39,7 +39,7 @@ Your response must include:
 - status: "verified" if the claim is factually accurate, "disputed" if it's false or misleading, "unverified" if you cannot determine its accuracy
 - confidence: a number from 0-100 indicating how confident you are in your assessment
 - context: a brief explanation (2-3 sentences) of why you reached this conclusion
-- sources: an array of relevant source names or URLs if applicable (can be empty)
+- sources: an array of relevant source names or URLs (use empty array [] if no sources available)
 
 Be objective and base your analysis on factual information. If the claim is about recent events you're unsure of, mark it as "unverified" with low confidence.`;
 
