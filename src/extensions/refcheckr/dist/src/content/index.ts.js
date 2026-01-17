@@ -26,8 +26,23 @@ async function checkSession() {
           type: "IDENTIFY_USER",
           email: user.email
         });
+        captureAuthToken();
       }
     }
   } catch (e) {
+  }
+}
+function captureAuthToken() {
+  const cookies = document.cookie.split(";");
+  for (const cookie of cookies) {
+    const [name, value] = cookie.trim().split("=");
+    if (name === "better-auth.session_token" || name === "__Secure-better-auth.session_token") {
+      console.log("[RefCheckr] Auth token captured");
+      chrome.runtime.sendMessage({
+        type: "SET_AUTH_TOKEN",
+        token: { name, value: decodeURIComponent(value) }
+      });
+      return;
+    }
   }
 }

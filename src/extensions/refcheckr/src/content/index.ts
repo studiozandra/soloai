@@ -38,9 +38,28 @@ async function checkSession() {
                     type: 'IDENTIFY_USER',
                     email: user.email
                 });
+
+                // Capture auth token from cookies for API authentication
+                captureAuthToken();
             }
         }
     } catch (e) {
         // Silently fail if endpoint is not reachable (e.g. while logging out)
+    }
+}
+
+function captureAuthToken() {
+    // Get the Better Auth session cookie
+    const cookies = document.cookie.split(';');
+    for (const cookie of cookies) {
+        const [name, value] = cookie.trim().split('=');
+        if (name === 'better-auth.session_token' || name === '__Secure-better-auth.session_token') {
+            console.log('[RefCheckr] Auth token captured');
+            chrome.runtime.sendMessage({
+                type: 'SET_AUTH_TOKEN',
+                token: { name, value: decodeURIComponent(value) }
+            });
+            return;
+        }
     }
 }

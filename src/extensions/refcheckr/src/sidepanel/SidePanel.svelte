@@ -4,6 +4,7 @@
   import {
     verifyClaim,
     checkEntitlement,
+    setAuthToken,
     BACKEND_URL,
   } from "../lib/services/verification";
 
@@ -15,6 +16,7 @@
   let userId = $state("");
   let pageOrigin = $state("");
   let freeScansUsed = $state(0);
+  let errorMessage = $state("");
   const FREE_SCAN_LIMIT = 3;
 
   let claimStatus = $state<"verified" | "disputed" | "unverified">(
@@ -52,10 +54,14 @@
         pageOrigin = (result.pageOrigin as string) || "";
         freeScansUsed = result.freeScansUsed || 0;
 
-        // Check entitlement on load
-        const entitlement = await checkEntitlement(userId);
+        // Check entitlement on load (uses authToken from chrome.storage)
+        const entitlement = await checkEntitlement();
         authorized = entitlement.authorized;
         redirectUrl = entitlement.redirectUrl || "";
+        // Use user info from entitlement response if available
+        if (entitlement.user?.email) {
+          userId = entitlement.user.email;
+        }
         initialized = true;
 
         if (result.selectedClaim) {
@@ -81,12 +87,16 @@
       namespace: string
     ) => {
       if (namespace === "local") {
-        if (changes.userEmail) {
-          userId = (changes.userEmail.newValue as string) || "anonymous-user";
-          // Re-check entitlement when user changes
-          checkEntitlement(userId).then((entitlement) => {
+        if (changes.userEmail || changes.authToken) {
+          // Re-check entitlement when auth changes
+          checkEntitlement().then((entitlement) => {
             authorized = entitlement.authorized;
             redirectUrl = entitlement.redirectUrl || "";
+            if (entitlement.user?.email) {
+              userId = entitlement.user.email;
+            } else {
+              userId = "anonymous-user";
+            }
           });
         }
 
@@ -130,8 +140,19 @@
 
     try {
       console.log("[SidePanel] Calling verification service...");
+      errorMessage = "";
       const result = await verifyClaim(text);
       console.log("[SidePanel] Result received from service:", result);
+
+      // Check if user needs to sign in
+      if (result.redirectUrl) {
+        errorMessage = "Please sign in to continue";
+        redirectUrl = result.redirectUrl;
+        claimStatus = "unverified";
+        claimContext = result.context;
+        return;
+      }
+
       claimStatus = result.status;
       confidence = result.confidence;
       claimContext = result.context;
@@ -163,7 +184,15 @@
       console.error("[SidePanel] Verification error:", error);
       claimStatus = "unverified";
       confidence = 0;
-      claimContext = error.message || "Unexpected error during verification.";
+      // Short, user-friendly error messages
+      if (error.message?.includes("Failed to fetch")) {
+        errorMessage = "Connection failed";
+      } else if (error.message?.includes("401")) {
+        errorMessage = "Please sign in";
+      } else {
+        errorMessage = "Verification failed";
+      }
+      claimContext = errorMessage;
     } finally {
       scanning = false;
       // Increment free scans for anonymous users
@@ -196,21 +225,20 @@
     }
   }
 
-  function handleSignOut() {
-    chrome.storage.local.remove(["userEmail"], () => {
+  async function handleSignOut() {
+    // Clear auth token from storage
+    chrome.storage.local.remove(["userEmail", "authToken"], async () => {
       chrome.storage.local.set({ manualSignOut: true });
       authorized = false;
       userId = "anonymous-user";
-      console.log("[SidePanel] Signed out");
-      // Trigger a re-check of entitlement (which will now fail/redirect)
+      console.log("[SidePanel] Signed out, authToken cleared");
+
+      // Re-check entitlement (will fail without auth token)
       initialized = false;
-      chrome.storage.local.get(["userEmail"], async (result) => {
-        userId = (result.userEmail as string) || "anonymous-user";
-        const entitlement = await checkEntitlement(userId);
-        authorized = entitlement.authorized;
-        redirectUrl = entitlement.redirectUrl || "";
-        initialized = true;
-      });
+      const entitlement = await checkEntitlement();
+      authorized = entitlement.authorized;
+      redirectUrl = entitlement.redirectUrl || "";
+      initialized = true;
     });
   }
 </script>
@@ -254,6 +282,14 @@
       <div class="skeleton h-10 w-full rounded-xl"></div>
     </div>
   {:else}
+    {#if errorMessage}
+      <div class="alert alert-error mb-4 py-2 text-xs">
+        <span>{errorMessage}</span>
+        {#if redirectUrl}
+          <button class="btn btn-xs btn-ghost" onclick={handleSignIn}>Sign In</button>
+        {/if}
+      </div>
+    {/if}
     <div class="flex flex-col gap-6 h-full">
       <!-- Top Section: Instructions (Visible when no research has occurred yet) -->
       {#if !scanning && claimContext === "Select text and use the context menu to verify."}

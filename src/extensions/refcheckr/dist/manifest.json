@@ -6,7 +6,8 @@
   "permissions": [
     "contextMenus",
     "sidePanel",
-    "storage"
+    "storage",
+    "cookies"
   ],
   "background": {
     "service_worker": "service-worker-loader.js",

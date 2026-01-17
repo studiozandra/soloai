@@ -5,7 +5,7 @@ export default defineManifest({
     description: 'Verify claims and citations in real-time.',
     version: '1.0.0',
     manifest_version: 3,
-    permissions: ['contextMenus', 'sidePanel', 'storage'],
+    permissions: ['contextMenus', 'sidePanel', 'storage', 'cookies'],
     background: {
         service_worker: 'src/background/index.ts',
         type: 'module',
