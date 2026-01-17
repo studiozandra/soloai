@@ -1,14 +1,16 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ locals }) => {
     try {
-        const { userId } = await request.json();
-
-        if (!userId || typeof userId !== 'string') {
-            return json({ error: "Missing or invalid 'userId' field" }, { status: 400 });
+        // Check if user is authenticated via Better Auth session cookie
+        if (!locals.user) {
+            return json({
+                authorized: false,
+                redirectUrl: 'https://www.besmartonsocial.com/auth/signin'
+            }, { status: 200 });
         }
 
-        // For now, allow all users (free tier)
+        // User is authenticated - check entitlement
         // TODO: Implement actual entitlement checks based on subscription status
         // This could check:
         // - User's subscription tier
@@ -17,15 +19,17 @@ export const POST: RequestHandler = async ({ request }) => {
 
         return json({
             authorized: true,
-            // Optional: include redirect URL if user needs to upgrade
-            // redirectUrl: 'https://besmartonsocial.com/pricing'
+            user: {
+                id: locals.user.id,
+                email: locals.user.email
+            }
         }, { status: 200 });
 
     } catch (error: any) {
         console.error('[RefCheckr API] Entitlement check error:', error);
         return json({
             authorized: false,
-            redirectUrl: 'https://besmartonsocial.com'
+            redirectUrl: 'https://www.besmartonsocial.com'
         }, { status: 500 });
     }
 };

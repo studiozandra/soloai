@@ -16,8 +16,16 @@ const VerificationSchema = z.object({
     sources: z.array(z.string())  // Required field - return empty array if no sources
 });
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, locals }) => {
     try {
+        // Require authentication via Better Auth session cookie
+        if (!locals.user) {
+            return json({
+                error: "Unauthorized. Please sign in at besmartonsocial.com",
+                redirectUrl: "https://www.besmartonsocial.com/auth/signin"
+            }, { status: 401 });
+        }
+
         const { text } = await request.json();
 
         if (!text || typeof text !== 'string') {
